@@ -1,4 +1,4 @@
-import { Schema, type HydratedDocument } from 'mongoose';
+import { type HydratedDocument, Schema } from 'mongoose';
 
 export interface LatestMessage {
   text?: string;

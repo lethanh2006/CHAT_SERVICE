@@ -17,8 +17,13 @@ Nếu có lỗi, `GlobalExceptionFilter` tạo response và ghi log qua logger.
 | `utils` | Hàm nhỏ dùng chung, hiện có chuyển giá trị bắt được thành `Error`. |
 
 Các DTO, upload ảnh, truy vấn User Service và nghiệp vụ hội thoại nằm trong
-`src/modules/chat`. Socket.IO đi qua `chat.gateway.ts`, tự xác thực JWT trong
-handshake; không đi qua middleware và guard HTTP.
+`src/modules/chat`. `ChatService` xử lý tạo hội thoại và tin nhắn; `ChatListService`
+dựng danh sách hội thoại (hồ sơ người còn lại, số tin chưa đọc) và giữ bộ nhớ đệm
+5 giây (`ReadCache` trong `common/utils/read-cache.ts`), được `ChatService` vô hiệu
+hóa sau mỗi thay đổi. Truy vấn MongoDB nằm trong `chat.repository.ts` và
+`message.repository.ts`. Socket.IO đi qua
+`chat.gateway.ts`, tự xác thực JWT trong handshake; không đi qua middleware và
+guard HTTP.
 
 `@nrapp/observability` từ repo Logger cung cấp logger, request ID và xử lý lỗi
 chung. Chỉ tạo thư mục khi có code dùng thật; test đặt cạnh file được kiểm tra.

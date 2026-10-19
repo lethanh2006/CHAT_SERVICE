@@ -1,30 +1,33 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
-import { ConnectionStates, type Connection } from 'mongoose';
+import { type Connection, ConnectionStates } from 'mongoose';
 
-export interface ChatHealth {
-  status: 'ok';
+export interface Health {
+  status: 'ok' | 'error';
   service: 'chat';
+  dependencies?: Record<string, 'up' | 'down'>;
 }
 
 @Injectable()
 export class HealthService {
-  constructor(
-    @InjectConnection() private readonly mongoConnection: Connection,
-  ) {}
+  constructor(@InjectConnection() private readonly mongo: Connection) {}
 
-  getLiveness(): ChatHealth {
+  getLiveness(): Health {
     return { status: 'ok', service: 'chat' };
   }
 
-  getReadiness(): ChatHealth {
-    if (this.mongoConnection.readyState !== ConnectionStates.connected) {
-      throw new ServiceUnavailableException({
-        status: 'error',
-        service: 'chat',
-        dependencies: { mongodb: 'down' },
-      });
-    }
-    return { status: 'ok', service: 'chat' };
+  getReadiness(): Health {
+    const dependencies: Record<string, 'up' | 'down'> = {
+      mongodb:
+        this.mongo.readyState === ConnectionStates.connected ? 'up' : 'down',
+    };
+    const ready = Object.values(dependencies).every((state) => state === 'up');
+    const result: Health = {
+      status: ready ? 'ok' : 'error',
+      service: 'chat',
+      dependencies,
+    };
+    if (!ready) throw new ServiceUnavailableException(result);
+    return result;
   }
 }

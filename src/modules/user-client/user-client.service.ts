@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks';
 import { HttpService } from '@nestjs/axios';
 import {
   BadGatewayException,
@@ -8,9 +9,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { firstValueFrom } from 'rxjs';
-import { performance } from 'node:perf_hooks';
+
+import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
 import { toError } from '../../common/utils/error.util';
-import { StructuredLoggerService } from '../../common/logging/logger';
 
 function isBatchUsersResponse(value: unknown): value is { users: unknown[] } {
   return (

@@ -1,35 +1,24 @@
 import dns from 'node:dns';
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { flushLogger, logException } from '@nrapp/observability';
 
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-import { ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { appLogger, nestLogger } from './common/logging/logger';
 
+dns.setServers(['8.8.8.8', '8.8.4.4']);
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { logger: nestLogger });
-
+  app.enableCors();
   app.enableShutdownHooks();
-  app.enableCors({
-    origin: '*',
-    credentials: false,
-  });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      whitelist: true,
-    }),
-  );
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT', 5002);
-  await app.listen(port, '0.0.0.0');
+  const port = Number(process.env.PORT) || 5002;
+  await app.listen(port);
   appLogger.info(
     { 'event.name': 'service.started', 'server.port': port },
-    'Chat service started',
+    'Chat service đã khởi động',
   );
 }
 

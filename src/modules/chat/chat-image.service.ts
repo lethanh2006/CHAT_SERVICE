@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  v2 as cloudinary,
   type UploadApiErrorResponse,
   type UploadApiResponse,
+  v2 as cloudinary,
 } from 'cloudinary';
 
 export interface UploadedImage {

@@ -13,17 +13,26 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
+
 import { ChatAuthGuard } from '../../common/guards/chat-auth.guard';
 import type { RequestWithContext } from '../../common/interfaces/request-context.interface';
+import { filterSupportedChatImage } from './chat-image-upload';
+import { ChatListService } from './chat-list.service';
 import { ChatService } from './chat.service';
 import { CreateChatDto } from './dto/create-chat.dto';
 import { SendMessageDto } from './dto/send-message.dto';
-import { filterSupportedChatImage } from './chat-image-upload';
 
+/**
+ * Trò chuyện 1-1: tạo cuộc trò chuyện, xem danh sách, gửi tin (kèm ảnh) và đọc tin. Sự kiện thời
+ * gian thực nằm ở `ChatGateway`.
+ */
 @Controller('api/chat')
 @UseGuards(ChatAuthGuard)
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly chatListService: ChatListService,
+  ) {}
 
   @Post('chat/new')
   async createChat(
@@ -42,7 +51,7 @@ export class ChatController {
 
   @Get('chat/all')
   getAllChats(@Req() request: RequestWithContext) {
-    return this.chatService.getAllChats(
+    return this.chatListService.getAllChats(
       request.user!,
       request.requestContext?.requestId,
     );

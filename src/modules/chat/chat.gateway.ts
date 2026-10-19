@@ -10,7 +10,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { StructuredLoggerService } from '../../common/logging/logger';
+
+import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
 
 interface TypingPayload {
   chatId?: unknown;
@@ -75,7 +76,7 @@ export class ChatGateway
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await -- Keep the existing Promise contract for socket handlers.
+  // eslint-disable-next-line @typescript-eslint/require-await -- Giữ hợp đồng Promise hiện có của handler socket.
   async handleConnection(socket: Socket): Promise<void> {
     const userId = this.getSocketUserId(socket);
     if (!userId) return;
@@ -86,7 +87,7 @@ export class ChatGateway
     this.logger.info('socket_connected', { 'user.id': userId });
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await -- Keep the existing Promise contract for socket handlers.
+  // eslint-disable-next-line @typescript-eslint/require-await -- Giữ hợp đồng Promise hiện có của handler socket.
   async handleDisconnect(socket: Socket): Promise<void> {
     const userId = this.getSocketUserId(socket);
     if (userId) {
@@ -101,7 +102,7 @@ export class ChatGateway
   }
 
   @SubscribeMessage('typing')
-  // eslint-disable-next-line @typescript-eslint/require-await -- Keep the existing Promise contract for socket handlers.
+  // eslint-disable-next-line @typescript-eslint/require-await -- Giữ hợp đồng Promise hiện có của handler socket.
   async handleTyping(
     socket: Socket,
     payload: TypingPayload = {},
@@ -121,7 +122,7 @@ export class ChatGateway
   }
 
   @SubscribeMessage('typingStop')
-  // eslint-disable-next-line @typescript-eslint/require-await -- Keep the existing Promise contract for socket handlers.
+  // eslint-disable-next-line @typescript-eslint/require-await -- Giữ hợp đồng Promise hiện có của handler socket.
   async handleTypingStop(
     _socket: Socket,
     payload: TypingPayload = {},

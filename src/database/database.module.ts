@@ -7,9 +7,9 @@ import { MongooseModule } from '@nestjs/mongoose';
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        uri: configService.getOrThrow<string>('MONGO_URL'),
-        dbName: configService.get<string>('MONGO_DB_NAME') || 'nrapp',
+      useFactory: (config: ConfigService) => ({
+        uri: config.getOrThrow<string>('MONGO_URL'),
+        dbName: config.get<string>('MONGO_DB_NAME') || 'nrapp',
       }),
     }),
   ],

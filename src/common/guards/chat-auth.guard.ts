@@ -6,12 +6,19 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { GatewaySignatureService } from '../security/gateway-signature.service';
-import type {
-  AuthenticatedUser,
-  RequestWithContext,
-} from '../interfaces/request-context.interface';
 
+import type { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
+import type { RequestWithContext } from '../interfaces/request-context.interface';
+import { GatewaySignatureService } from '../security/gateway-signature.service';
+import {
+  decodeUserPayload,
+  parseAuthenticatedUser,
+} from '../utils/authenticated-user.util';
+
+const headerText = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value : undefined;
+
+/** Nhận người dùng từ header đã ký của Gateway, hoặc từ Bearer JWT gửi thẳng tới Chat. */
 @Injectable()
 export class ChatAuthGuard implements CanActivate {
   constructor(
@@ -22,81 +29,57 @@ export class ChatAuthGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<RequestWithContext>();
-    const gatewayPayload = request.headers['x-user-payload'];
+    const payload = headerText(request.headers['x-user-payload']);
 
-    if (typeof gatewayPayload === 'string') {
-      this.signatureService.assertTrusted({
-        context: `${request.method.toUpperCase()}:${request.path}`,
-        payload: gatewayPayload,
-        requestId: this.headerValue(request.headers['x-request-id']),
-        signature: this.headerValue(request.headers['x-user-signature']),
-        timestamp: this.headerValue(request.headers['x-user-timestamp']),
+    request.user = payload
+      ? this.fromGateway(request, payload)
+      : this.fromBearerToken(request);
+    return true;
+  }
+
+  private fromGateway(
+    request: RequestWithContext,
+    payload: string,
+  ): AuthenticatedUser {
+    this.signatureService.assertTrusted({
+      context: `${request.method.toUpperCase()}:${request.path}`,
+      payload,
+      requestId: headerText(request.headers['x-request-id']),
+      signature: headerText(request.headers['x-user-signature']),
+      timestamp: headerText(request.headers['x-user-timestamp']),
+    });
+
+    const user = decodeUserPayload(payload);
+    if (!user) {
+      throw new UnauthorizedException({
+        message: 'Payload người dùng không hợp lệ',
       });
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(
-          Buffer.from(gatewayPayload, 'base64').toString('utf8'),
-        );
-      } catch {
-        throw new UnauthorizedException({ message: 'Unauthorized' });
-      }
-
-      if (!this.isAuthenticatedUser(parsed)) {
-        throw new UnauthorizedException({
-          message: 'Payload người dùng không hợp lệ',
-        });
-      }
-      request.user = parsed;
-      return true;
     }
+    return user;
+  }
 
+  private fromBearerToken(request: RequestWithContext): AuthenticatedUser {
     const authHeader = request.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
       throw new UnauthorizedException({ message: 'Unauthorized' });
     }
 
+    let decoded: Record<string, unknown>;
     try {
-      const decoded = this.jwtService.verify<Record<string, unknown>>(
+      decoded = this.jwtService.verify<Record<string, unknown>>(
         authHeader.slice(7),
         { secret: this.configService.get<string>('JWT_SECRET') },
       );
-      const candidate = this.asRecord(decoded.user) ?? decoded;
-      if (!this.isAuthenticatedUser(candidate)) {
-        throw new UnauthorizedException({
-          message: 'Token payload không hợp lệ',
-        });
-      }
-      const userWithoutPassword = { ...candidate };
-      delete userWithoutPassword.password;
-      request.user = userWithoutPassword;
-      return true;
-    } catch (error: unknown) {
-      if (
-        error instanceof UnauthorizedException &&
-        error.getResponse() instanceof Object &&
-        (error.getResponse() as { message?: string }).message ===
-          'Token payload không hợp lệ'
-      ) {
-        throw error;
-      }
+    } catch {
       throw new UnauthorizedException({ message: 'Unauthorized' });
     }
-  }
 
-  private isAuthenticatedUser(value: unknown): value is AuthenticatedUser {
-    const record = this.asRecord(value);
-    return typeof record?._id === 'string' && record._id.length > 0;
-  }
-
-  private asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  }
-
-  private headerValue(
-    value: string | string[] | undefined,
-  ): string | undefined {
-    return typeof value === 'string' ? value : undefined;
+    const user = parseAuthenticatedUser(decoded.user ?? decoded);
+    if (!user) {
+      throw new UnauthorizedException({
+        message: 'Token payload không hợp lệ',
+      });
+    }
+    return user;
   }
 }

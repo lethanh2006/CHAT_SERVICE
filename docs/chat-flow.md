@@ -209,6 +209,6 @@ Khi A gửi tin qua HTTP, backend lưu tin vào MongoDB rồi gọi `chatGateway
 - [ChatAuthGuard](../src/common/guards/chat-auth.guard.ts): xác thực request tại Chat Service.
 - [ChatController](../src/modules/chat/chat.controller.ts): gọi các hàm nghiệp vụ chat.
 - [ChatService](../src/modules/chat/chat.service.ts): tạo chat, lấy lịch sử và gửi tin nhắn.
-- [UserClientService](../src/modules/chat/user-client.service.ts): Chat gọi User Service.
+- [UserClientService](../src/modules/user-client/user-client.service.ts): Chat gọi User Service.
 - [ChatGateway](../src/modules/chat/chat.gateway.ts): xử lý Socket.IO.
 - [Chat schema](../src/schemas/chat.schema.ts): cấu trúc document trong collection `chats`.

@@ -1,4 +1,4 @@
-import { Schema, Types, type HydratedDocument } from 'mongoose';
+import { type HydratedDocument, Schema, Types } from 'mongoose';
 
 export interface MessageImage {
   url: string;

@@ -8,6 +8,15 @@ See [Luồng hoạt động tổng quan của chức năng chat](docs/chat-flow.
 frontend-to-backend flow, API examples and realtime events (Vietnamese).
 See [COMMON.md](COMMON.md) for the shared HTTP flow and source layout.
 
+## Kho dữ liệu
+
+MongoDB giữ `chats` (cặp người dùng, tin mới nhất nhúng sẵn) và `messages`. Dữ liệu ghi
+nối đuôi, đọc theo `chatId`, không join và không cần giao dịch, nên đây là service hợp
+kho tài liệu nhất. `messages` là collection tăng nhanh nhất của hệ thống và
+`GET /message/:chatId` đang trả toàn bộ lịch sử, chưa phân trang.
+
+Đánh giá đầy đủ và các quyết định đang chờ: [docs/DATA_STORES.md](../docs/DATA_STORES.md).
+
 ## HTTP contract
 
 - `GET /health`, `GET /health/ready`, `GET /health/live`

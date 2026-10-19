@@ -7,7 +7,8 @@ import {
 import type { ConfigService } from '@nestjs/config';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { from, of, throwError } from 'rxjs';
-import type { StructuredLoggerService } from '../../common/logging/logger';
+
+import type { StructuredLoggerService } from '../../common/logging/structured-logger.service';
 import { UserClientService } from './user-client.service';
 
 describe('Chat UserClientService', () => {
