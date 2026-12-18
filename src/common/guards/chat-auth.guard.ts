@@ -2,11 +2,11 @@ import {
   type CanActivate,
   type ExecutionContext,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 
+import { AppException } from '../errors/app.exception';
 import type { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 import type { RequestWithContext } from '../interfaces/request-context.interface';
 import { GatewaySignatureService } from '../security/gateway-signature.service';
@@ -50,18 +50,14 @@ export class ChatAuthGuard implements CanActivate {
     });
 
     const user = decodeUserPayload(payload);
-    if (!user) {
-      throw new UnauthorizedException({
-        message: 'Payload người dùng không hợp lệ',
-      });
-    }
+    if (!user) throw new AppException('AUTH_PAYLOAD_INVALID');
     return user;
   }
 
   private fromBearerToken(request: RequestWithContext): AuthenticatedUser {
     const authHeader = request.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
-      throw new UnauthorizedException({ message: 'Unauthorized' });
+      throw new AppException('AUTH_REQUIRED');
     }
 
     let decoded: Record<string, unknown>;
@@ -71,15 +67,11 @@ export class ChatAuthGuard implements CanActivate {
         { secret: this.configService.get<string>('JWT_SECRET') },
       );
     } catch {
-      throw new UnauthorizedException({ message: 'Unauthorized' });
+      throw new AppException('TOKEN_INVALID');
     }
 
     const user = parseAuthenticatedUser(decoded.user ?? decoded);
-    if (!user) {
-      throw new UnauthorizedException({
-        message: 'Token payload không hợp lệ',
-      });
-    }
+    if (!user) throw new AppException('AUTH_PAYLOAD_INVALID');
     return user;
   }
 }

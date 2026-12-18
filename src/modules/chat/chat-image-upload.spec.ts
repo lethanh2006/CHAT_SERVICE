@@ -1,7 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
-
+import type { AppException } from '../../common/errors/app.exception';
 import {
-  CHAT_IMAGE_MIME_ERROR,
   filterSupportedChatImage,
   isSupportedChatImageMimeType,
 } from './chat-image-upload';
@@ -41,12 +39,9 @@ describe('Chat image MIME validation', () => {
     filterSupportedChatImage({ mimetype: mimeType }, callback);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    const [error, accepted] = callback.mock.calls[0] as [
-      BadRequestException,
-      boolean,
-    ];
+    const [error, accepted] = callback.mock.calls[0] as [AppException, boolean];
     expect(accepted).toBe(false);
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect(error.message).toBe(CHAT_IMAGE_MIME_ERROR);
+    expect(error.code).toBe('IMAGE_TYPE_UNSUPPORTED');
+    expect(error.getStatus()).toBe(400);
   });
 });

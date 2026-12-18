@@ -1,7 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-
-export const CHAT_IMAGE_MIME_ERROR =
-  'Định dạng ảnh chưa được hỗ trợ. Chỉ chấp nhận ảnh JPG, PNG hoặc GIF.';
+import { AppException } from '../../common/errors/app.exception';
 
 const SUPPORTED_CHAT_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
@@ -36,5 +33,5 @@ export function filterSupportedChatImage(
     return;
   }
 
-  callback(new BadRequestException(CHAT_IMAGE_MIME_ERROR), false);
+  callback(new AppException('IMAGE_TYPE_UNSUPPORTED'), false);
 }

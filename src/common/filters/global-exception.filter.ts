@@ -1,6 +1,5 @@
 import {
   type ArgumentsHost,
-  BadRequestException,
   Catch,
   type ExceptionFilter,
   Injectable,
@@ -9,6 +8,7 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import { handleOriginHttpException } from '@nrapp/observability';
 
+import { AppException } from '../errors/app.exception';
 import type { RequestWithContext } from '../interfaces/request-context.interface';
 import { appLogger } from '../logging/logger';
 
@@ -20,13 +20,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<RequestWithContext>();
-    // Multer báo file quá lớn bằng 413; client chat chỉ xử lý mã PAYLOAD_TOO_LARGE trong 400.
+    // Multer báo file quá lớn bằng câu tiếng Anh "File too large"; ở Chat file duy nhất là ảnh.
     const error =
       exception instanceof PayloadTooLargeException
-        ? new BadRequestException({
-            code: 'PAYLOAD_TOO_LARGE',
-            message: 'Ảnh không được vượt quá 5MB',
-          })
+        ? new AppException('IMAGE_TOO_LARGE')
         : exception;
     const result = handleOriginHttpException(appLogger, error, {
       requestId: request.requestContext?.requestId,

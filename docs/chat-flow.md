@@ -190,14 +190,16 @@ Khi A gửi tin qua HTTP, backend lưu tin vào MongoDB rồi gọi `chatGateway
 
 ## 6. Các trường hợp FE cần xử lý khi mở chat
 
-| HTTP status | Trường hợp |
-| --- | --- |
-| `200` | Đã có cuộc trò chuyện, dùng `chatId` được trả về |
-| `201` | Tạo cuộc trò chuyện thành công, dùng `chatId` được trả về |
-| `400` | Thiếu hoặc sai định dạng ID, hoặc chọn chính mình |
-| `401` | Xác thực thất bại; trong luồng nội bộ cũng có thể do chữ ký request không hợp lệ |
-| `404` | Không tìm thấy người B để tạo cuộc trò chuyện |
-| `502` / `503` | Lỗi gọi service phụ thuộc hoặc cấu hình service chưa sẵn sàng |
+Lỗi trả về dạng `{ statusCode, code, message, requestId }`; FE rẽ nhánh theo `code`, `message` chỉ để hiển thị. Danh sách mã của Chat nằm trong `src/common/errors/error-codes.ts`.
+
+| HTTP status | `code` | Trường hợp |
+| --- | --- | --- |
+| `200` | | Đã có cuộc trò chuyện, dùng `chatId` được trả về |
+| `201` | | Tạo cuộc trò chuyện thành công, dùng `chatId` được trả về |
+| `400` | `CHAT_PARTNER_REQUIRED`, `USER_ID_INVALID`, `CHAT_WITH_SELF` | Thiếu hoặc sai định dạng ID, hoặc chọn chính mình |
+| `401` | `UNAUTHORIZED`, `TOKEN_INVALID`, ... | Xác thực thất bại; trong luồng nội bộ cũng có thể do chữ ký request không hợp lệ |
+| `404` | `CHAT_PARTNER_NOT_FOUND` | Gateway không tìm thấy hồ sơ người B |
+| `502` / `503` | `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` | Lỗi gọi service phụ thuộc hoặc cấu hình service chưa sẵn sàng |
 
 ## 7. Các file source liên quan
 

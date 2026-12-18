@@ -3,6 +3,7 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 
@@ -108,6 +109,21 @@ describe('GlobalExceptionFilter', () => {
         errorId: anyString,
       },
       500,
+    );
+  });
+
+  it('ảnh quá lớn (413 của Multer) trả IMAGE_TOO_LARGE bằng tiếng Việt', () => {
+    filter.catch(new PayloadTooLargeException('File too large'), host);
+
+    expect(reply).toHaveBeenCalledWith(
+      response,
+      {
+        statusCode: 413,
+        code: 'IMAGE_TOO_LARGE',
+        message: 'Ảnh không được vượt quá 5MB',
+        requestId: 'req-filter-123',
+      },
+      413,
     );
   });
 });

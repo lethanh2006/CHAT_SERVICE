@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
@@ -29,17 +29,10 @@ export class ChatListService {
     user: AuthenticatedUser,
     requestId?: string,
   ): Promise<{ chats: unknown[] }> {
-    const userId = user?._id;
-    if (!userId) {
-      throw new BadRequestException({
-        message: 'Cần cung cấp ID người dùng',
-      });
-    }
-
-    const key = userId.toString();
+    const userId = user._id;
     const generation = this.lists.generation;
-    return this.lists.read(`${generation}:${key}`, generation, () =>
-      this.loadAllChats(key, requestId),
+    return this.lists.read(`${generation}:${userId}`, generation, () =>
+      this.loadAllChats(userId, requestId),
     );
   }
 

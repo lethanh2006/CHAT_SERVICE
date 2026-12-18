@@ -4,7 +4,8 @@
 cách đăng ký middleware, logger và exception filter dùng chung.
 
 Luồng HTTP: `RequestIdMiddleware` → `ChatAuthGuard` → controller → service.
-Nếu có lỗi, `GlobalExceptionFilter` tạo response và ghi log qua logger.
+Lỗi nghiệp vụ ném bằng `new AppException('MÃ')`; `GlobalExceptionFilter` trả
+`{ statusCode, code, message, requestId }` và chỉ ghi log lỗi không lường trước (5xx, kèm `errorId`).
 
 | Thư mục trong `src/common` | Trách nhiệm |
 | --- | --- |
@@ -12,7 +13,8 @@ Nếu có lỗi, `GlobalExceptionFilter` tạo response và ghi log qua logger.
 | `guards` | Xác thực identity từ Gateway hoặc Bearer JWT, gắn `request.user`. |
 | `security` | Kiểm tra HMAC từ Gateway, thời hạn và chữ ký đã sử dụng. |
 | `interfaces` | Kiểu user và request context dùng trong guard, controller, service. |
-| `filters` | Xử lý lỗi HTTP; giữ cách trả lỗi upload ảnh và lỗi chung. |
+| `errors` | `error-codes.ts` khai báo mỗi mã lỗi với HTTP status và câu thông báo; `app.exception.ts` là lớp `AppException` dùng chung. |
+| `filters` | Xử lý lỗi HTTP; đổi lỗi 413 tiếng Anh của Multer thành `IMAGE_TOO_LARGE`. |
 | `logging` | Khởi tạo logger cho Chat, adapter Nest và flush khi dừng service. |
 | `utils` | Hàm nhỏ dùng chung, hiện có chuyển giá trị bắt được thành `Error`. |
 

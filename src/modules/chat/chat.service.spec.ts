@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
 import { Types } from 'mongoose';
 
 import type { ChatImageService } from './chat-image.service';
@@ -105,15 +99,15 @@ describe('ChatService.createChat', () => {
   });
 
   it.each([
-    ['thiếu otherUserId', ''],
-    ['tạo với chính mình', viewerId],
-    ['id không hợp lệ', 'khong-phai-id'],
-  ])('từ chối khi %s', async (_label, otherUserId) => {
+    ['thiếu otherUserId', '', 'CHAT_PARTNER_REQUIRED'],
+    ['tạo với chính mình', viewerId, 'CHAT_WITH_SELF'],
+    ['id không hợp lệ', 'khong-phai-id', 'USER_ID_INVALID'],
+  ])('từ chối khi %s', async (_label, otherUserId, code) => {
     const { service, chats } = createService();
 
     await expect(
       service.createChat({ otherUserId }, user),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({ code });
     expect(chats.findIdBetween).not.toHaveBeenCalled();
   });
 });
@@ -126,21 +120,15 @@ describe('ChatService.sendMessage', () => {
   const dto = { chatId: chatId.toString(), text: 'xin chào' };
 
   it.each([
-    ['không có người gửi', dto, { _id: '' }, UnauthorizedException],
-    ['thiếu chatId', { text: 'x' }, user, BadRequestException],
-    ['chatId sai', { chatId: 'sai', text: 'x' }, user, BadRequestException],
-    [
-      'không có nội dung',
-      { chatId: chatId.toString() },
-      user,
-      BadRequestException,
-    ],
-  ])('từ chối khi %s', async (_label, body, sender, error) => {
+    ['thiếu chatId', { text: 'x' }, 'CHAT_ID_REQUIRED'],
+    ['chatId sai', { chatId: 'sai', text: 'x' }, 'CHAT_ID_INVALID'],
+    ['không có nội dung', { chatId: chatId.toString() }, 'MESSAGE_EMPTY'],
+  ])('từ chối khi %s', async (_label, body, code) => {
     const { service, chats } = createService();
 
     await expect(
-      service.sendMessage(body as never, undefined, sender),
-    ).rejects.toBeInstanceOf(error);
+      service.sendMessage(body as never, undefined, user),
+    ).rejects.toMatchObject({ code });
     expect(chats.findMembers).not.toHaveBeenCalled();
   });
 
@@ -150,12 +138,12 @@ describe('ChatService.sendMessage', () => {
     chats.findMembers.mockResolvedValue(null);
     await expect(
       service.sendMessage(dto, undefined, user),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toMatchObject({ code: 'CHAT_NOT_FOUND' });
 
     chats.findMembers.mockResolvedValue([peerId, strangerId]);
     await expect(
       service.sendMessage(dto, undefined, user),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toMatchObject({ code: 'CHAT_NOT_MEMBER' });
   });
 
   it('lưu tin nhắn, cập nhật tin cuối, làm mới danh sách và báo cho người nhận', async () => {
@@ -263,13 +251,12 @@ describe('ChatService.getMessages', () => {
   });
 
   it.each([
-    ['không đăng nhập', chatId.toString(), { _id: '' }, UnauthorizedException],
-    ['thiếu chatId', '', user, BadRequestException],
-    ['chatId sai', 'sai', user, BadRequestException],
-  ])('từ chối khi %s', async (_label, id, who, error) => {
+    ['thiếu chatId', '', 'CHAT_ID_REQUIRED'],
+    ['chatId sai', 'sai', 'CHAT_ID_INVALID'],
+  ])('từ chối khi %s', async (_label, id, code) => {
     const { service } = createService();
 
-    await expect(service.getMessages(id, who)).rejects.toBeInstanceOf(error);
+    await expect(service.getMessages(id, user)).rejects.toMatchObject({ code });
   });
 
   it('báo 404 khi không còn cuộc trò chuyện và 403 khi không phải thành viên', async () => {
@@ -278,12 +265,12 @@ describe('ChatService.getMessages', () => {
     chats.findMembers.mockResolvedValue(null);
     await expect(
       service.getMessages(chatId.toString(), user),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toMatchObject({ code: 'CHAT_NOT_FOUND' });
 
     chats.findMembers.mockResolvedValue([peerId, strangerId]);
     await expect(
       service.getMessages(chatId.toString(), user),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toMatchObject({ code: 'CHAT_NOT_MEMBER' });
     expect(messages.markSeen).not.toHaveBeenCalled();
   });
 });
