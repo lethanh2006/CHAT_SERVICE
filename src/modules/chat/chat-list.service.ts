@@ -64,13 +64,11 @@ export class ChatListService {
     );
     const unseenCountByChatId = unseenResult.value;
 
-    // Chỉ trả cuộc trò chuyện; Gateway gắn hồ sơ người còn lại (lấy từ `chat.users`).
+    // Chỉ trả cuộc trò chuyện; Gateway gắn hồ sơ người còn lại (lấy từ `users`).
     const chatsWithUnseen = chats.map((chat) => ({
-      chat: {
-        ...chat,
-        latestMessage: chat.latestMessage || null,
-        unseenCount: unseenCountByChatId.get(String(chat._id)) ?? 0,
-      },
+      ...chat,
+      latestMessage: chat.latestMessage || null,
+      unseenCount: unseenCountByChatId.get(String(chat._id)) ?? 0,
     }));
 
     this.logChatListPerformance(

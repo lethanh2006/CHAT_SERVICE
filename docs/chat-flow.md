@@ -151,11 +151,11 @@ Gateway gửi body cùng các header `x-request-id`, `x-user-payload`, `x-user-t
 
 | Hành động của FE | API | Hành vi chính của backend |
 | --- | --- | --- |
-| Xem danh sách chat của A | `GET /api/chat/chat/all` | Chat trả `{ chats }` gồm tin mới nhất và số tin chưa đọc, sắp xếp theo `updatedAt` giảm dần; Gateway đọc danh bạ song song và gắn `user` (người còn lại) vào từng mục |
-| Xem lịch sử chat | `GET /api/chat/message/:chatId` | Kiểm tra A thuộc chat, đánh dấu tin của người kia là đã xem, trả tin theo thứ tự thời gian tăng dần kèm `partnerId`; Gateway thay `partnerId` bằng `user` (hồ sơ người còn lại) |
+| Xem danh sách chat của A | `GET /api/chat/chat/all` | Chat trả `{ chats }`, mỗi mục là cuộc trò chuyện kèm `latestMessage` và `unseenCount`, sắp xếp theo `updatedAt` giảm dần; Gateway đọc danh bạ song song và thêm `partner` (hồ sơ người còn lại, `null` nếu không có) vào từng mục |
+| Xem lịch sử chat | `GET /api/chat/message/:chatId` | Kiểm tra A thuộc chat, đánh dấu tin của người kia là đã xem, trả tin theo thứ tự thời gian tăng dần kèm `partnerId`; Gateway giữ `partnerId` và thêm `partner` (hồ sơ người còn lại, `null` nếu không có) |
 | Gửi tin nhắn | `POST /api/chat/message` | Kiểm tra người gửi thuộc chat, lưu tin nhắn, cập nhật tin mới nhất và phát `newMessage` cho người nhận đang kết nối |
 
-Nếu A chọn một cuộc trò chuyện từ danh sách chat đã có, FE dùng `chat._id` của mục đó để lấy lịch sử, không cần gọi `chat/new` lại.
+Nếu A chọn một cuộc trò chuyện từ danh sách chat đã có, FE dùng `_id` của mục đó để lấy lịch sử, không cần gọi `chat/new` lại.
 
 Ví dụ gửi tin nhắn văn bản, không có ảnh:
 

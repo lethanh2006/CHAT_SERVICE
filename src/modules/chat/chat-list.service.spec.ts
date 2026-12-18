@@ -49,20 +49,16 @@ describe('ChatListService.getAllChats', () => {
     );
     expect(result.chats).toEqual([
       {
-        chat: {
-          _id: chatOneId,
-          users: [viewerId, peerOneId],
-          latestMessage: { text: 'hello' },
-          unseenCount: 3,
-        },
+        _id: chatOneId,
+        users: [viewerId, peerOneId],
+        latestMessage: { text: 'hello' },
+        unseenCount: 3,
       },
       {
-        chat: {
-          _id: chatTwoId,
-          users: [viewerId, peerTwoId],
-          latestMessage: null,
-          unseenCount: 0,
-        },
+        _id: chatTwoId,
+        users: [viewerId, peerTwoId],
+        latestMessage: null,
+        unseenCount: 0,
       },
     ]);
 
