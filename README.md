@@ -15,8 +15,6 @@ nối đuôi, đọc theo `chatId`, không join và không cần giao dịch, n�
 kho tài liệu nhất. `messages` là collection tăng nhanh nhất của hệ thống và
 `GET /message/:chatId` đang trả toàn bộ lịch sử, chưa phân trang.
 
-Đánh giá đầy đủ và các quyết định đang chờ: [docs/DATA_STORES.md](../docs/DATA_STORES.md).
-
 ## HTTP contract
 
 - `GET /health`, `GET /health/ready`, `GET /health/live`
