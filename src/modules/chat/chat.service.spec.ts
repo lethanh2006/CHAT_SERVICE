@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 
-import type { UserClientService } from '../user-client/user-client.service';
 import type { ChatImageService } from './chat-image.service';
 import { ChatListService } from './chat-list.service';
 import type { ChatGateway } from './chat.gateway';
@@ -35,10 +34,6 @@ function createService() {
     listByChat: jest.fn().mockResolvedValue([]),
     countUnseenByChat: jest.fn().mockResolvedValue(new Map()),
   };
-  const userClient = {
-    getUser: jest.fn().mockResolvedValue({ user: { _id: peerId } }),
-    getUsers: jest.fn().mockResolvedValue([]),
-  };
   const images = {
     upload: jest.fn(),
     remove: jest.fn().mockResolvedValue(undefined),
@@ -48,13 +43,11 @@ function createService() {
   const lists = new ChatListService(
     chats as unknown as ChatRepository,
     messages as unknown as MessageRepository,
-    userClient as unknown as UserClientService,
     logger,
   );
   const service = new ChatService(
     chats as unknown as ChatRepository,
     messages as unknown as MessageRepository,
-    userClient as unknown as UserClientService,
     images as unknown as ChatImageService,
     gateway as unknown as ChatGateway,
     logger,
@@ -65,7 +58,6 @@ function createService() {
     lists,
     chats,
     messages,
-    userClient,
     images,
     gateway,
     logger,
@@ -123,16 +115,6 @@ describe('ChatService.createChat', () => {
       service.createChat({ otherUserId }, user),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(chats.findIdBetween).not.toHaveBeenCalled();
-  });
-
-  it('báo không tìm thấy khi User Service không biết người kia', async () => {
-    const { service, userClient, chats } = createService();
-    userClient.getUser.mockRejectedValue(new NotFoundException());
-
-    await expect(
-      service.createChat({ otherUserId: peerId }, user),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(chats.create).not.toHaveBeenCalled();
   });
 });
 
@@ -249,15 +231,14 @@ describe('ChatService.sendMessage', () => {
 });
 
 describe('ChatService.getMessages', () => {
-  it('đánh dấu đã đọc, báo cho người gửi và trả tin kèm hồ sơ người còn lại', async () => {
-    const { service, lists, chats, messages, userClient, gateway } =
-      createService();
+  it('đánh dấu đã đọc, báo cho người gửi và trả tin kèm id người còn lại', async () => {
+    const { service, lists, chats, messages, gateway } = createService();
     chats.findMembers.mockResolvedValue([viewerId, peerId]);
     messages.markSeen.mockResolvedValue([peerId]);
     messages.listByChat.mockResolvedValue([{ text: 'a' }, { text: 'b' }]);
     const invalidate = jest.spyOn(lists, 'invalidate');
 
-    const result = await service.getMessages(chatId.toString(), user, 'req-1');
+    const result = await service.getMessages(chatId.toString(), user);
 
     expect(messages.markSeen).toHaveBeenCalledWith(chatId.toString(), viewerId);
     expect(invalidate).toHaveBeenCalledTimes(1);
@@ -266,10 +247,9 @@ describe('ChatService.getMessages', () => {
       chatId.toString(),
       viewerId,
     );
-    expect(userClient.getUser).toHaveBeenCalledWith(peerId, 'req-1');
     expect(result).toEqual({
       messages: [{ text: 'a' }, { text: 'b' }],
-      user: { user: { _id: peerId } },
+      partnerId: peerId,
     });
   });
 
@@ -280,24 +260,6 @@ describe('ChatService.getMessages', () => {
     await service.getMessages(chatId.toString(), user);
 
     expect(gateway.emitMessagesSeen).not.toHaveBeenCalled();
-  });
-
-  it('vẫn trả tin với hồ sơ tạm khi User Service lỗi', async () => {
-    const { service, chats, messages, userClient, logger } = createService();
-    chats.findMembers.mockResolvedValue([viewerId, peerId]);
-    messages.listByChat.mockResolvedValue([{ text: 'a' }]);
-    userClient.getUser.mockRejectedValue(new Error('user service down'));
-
-    await expect(service.getMessages(chatId.toString(), user)).resolves.toEqual(
-      {
-        messages: [{ text: 'a' }],
-        user: { _id: peerId, name: 'unknown User' },
-      },
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      'conversation_user_lookup_failed',
-      expect.objectContaining({ userId: peerId }),
-    );
   });
 
   it.each([

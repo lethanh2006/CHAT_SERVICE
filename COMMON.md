@@ -16,9 +16,11 @@ Nếu có lỗi, `GlobalExceptionFilter` tạo response và ghi log qua logger.
 | `logging` | Khởi tạo logger cho Chat, adapter Nest và flush khi dừng service. |
 | `utils` | Hàm nhỏ dùng chung, hiện có chuyển giá trị bắt được thành `Error`. |
 
-Các DTO, upload ảnh, truy vấn User Service và nghiệp vụ hội thoại nằm trong
-`src/modules/chat`. `ChatService` xử lý tạo hội thoại và tin nhắn; `ChatListService`
-dựng danh sách hội thoại (hồ sơ người còn lại, số tin chưa đọc) và giữ bộ nhớ đệm
+Các DTO, upload ảnh và nghiệp vụ hội thoại nằm trong `src/modules/chat`. Chat không gọi
+service nào khác: Gateway kiểm tra người còn lại có hồ sơ bên User trước khi tạo hội
+thoại, và gắn hồ sơ người còn lại vào danh sách hội thoại (theo `chat.users`) và lịch sử
+tin (theo `partnerId`). `ChatService` xử lý tạo hội thoại và tin nhắn; `ChatListService`
+dựng danh sách hội thoại (kèm số tin chưa đọc) và giữ bộ nhớ đệm
 5 giây (`ReadCache` trong `common/utils/read-cache.ts`), được `ChatService` vô hiệu
 hóa sau mỗi thay đổi. Truy vấn MongoDB nằm trong `chat.repository.ts` và
 `message.repository.ts`. Socket.IO đi qua

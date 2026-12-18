@@ -40,11 +40,7 @@ export class ChatController {
     @Req() request: RequestWithContext,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.chatService.createChat(
-      dto,
-      request.user!,
-      request.requestContext?.requestId,
-    );
+    const result = await this.chatService.createChat(dto, request.user!);
     response.status(result.statusCode);
     return result.body;
   }
@@ -79,10 +75,6 @@ export class ChatController {
     @Param('chatId') chatId: string,
     @Req() request: RequestWithContext,
   ) {
-    return this.chatService.getMessages(
-      chatId,
-      request.user!,
-      request.requestContext?.requestId,
-    );
+    return this.chatService.getMessages(chatId, request.user!);
   }
 }

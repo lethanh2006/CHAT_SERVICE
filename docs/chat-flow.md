@@ -95,8 +95,8 @@ sequenceDiagram
     participant FE
     participant GW as API Gateway
     participant Auth as Auth Service
-    participant Chat as Chat Service
     participant User as User Service
+    participant Chat as Chat Service
     participant DB as MongoDB (collection chats)
 
     FE->>GW: POST /api/chat/chat/new + token + otherUserId
@@ -104,10 +104,10 @@ sequenceDiagram
     GW->>Auth: POST /api/auth/introspect
     Auth-->>GW: Thông tin user A hợp lệ
     GW->>GW: Kiểm tra quyền và validate body
+    GW->>User: GET /api/user/user/{otherUserId}
+    User-->>GW: Thông tin user B (404 thì dừng ở đây)
     GW->>Chat: POST /api/chat/chat/new + thông tin A có chữ ký
     Chat->>Chat: Xác minh request, kiểm tra ID của A và B
-    Chat->>User: GET /api/user/internal/{otherUserId}
-    User-->>Chat: Thông tin user B
     Chat->>DB: Tìm chat chứa đúng hai người A và B
     alt Đã có chat
         DB-->>Chat: Chat hiện có
@@ -126,17 +126,17 @@ sequenceDiagram
 2. `RolesGuard` cho phép người đã xác thực truy cập vì route này không khai báo role riêng.
 3. Validation kiểm tra `otherUserId` không rỗng và đúng định dạng MongoDB ObjectId.
 4. `ChatController.createChat()` gọi `ChatService.createChat(body, req.user)`.
-5. Service gửi HTTP POST đến `${CHAT_SERVICE_URL}/api/chat/chat/new`. URL mặc định của Chat Service là `http://localhost:5002`.
+5. Service hỏi User (`UserService.exists`) xem B có hồ sơ không; không có thì trả 404, không gọi Chat. Chat Service không gọi User.
+6. Service gửi HTTP POST đến `${CHAT_SERVICE_URL}/api/chat/chat/new`. URL mặc định của Chat Service là `http://localhost:5002`.
 
 Gateway gửi body cùng các header `x-request-id`, `x-user-payload`, `x-user-timestamp`, `x-user-signature`. Thông tin A được encode Base64 và ký bằng `CHAT_INTERNAL_SECRET`; Chat Service dùng chữ ký để xác minh request. Base64 chỉ là mã hóa biểu diễn dữ liệu, chữ ký mới phục vụ kiểm tra tính xác thực.
 
 ### Tại Chat Service
 
 1. `ChatAuthGuard` xác minh chữ ký và thời gian của request, kiểm tra chữ ký đã dùng, sau đó đọc thông tin A vào `request.user`.
-2. `ChatController.createChat()` truyền DTO, user và request ID vào `ChatService.createChat()`.
+2. `ChatController.createChat()` truyền DTO và user vào `ChatService.createChat()`.
 3. Service kiểm tra `otherUserId`, từ chối chat với chính mình và kiểm tra định dạng ID của cả hai người.
-4. `UserClientService.getUser()` gọi User Service để xác nhận B tồn tại. Bước này chạy trước bước tìm chat cũ.
-5. Service tìm cuộc trò chuyện có đúng hai người:
+4. Service tìm cuộc trò chuyện có đúng hai người:
 
    ```ts
    findOne({
@@ -144,15 +144,15 @@ Gateway gửi body cùng các header `x-request-id`, `x-user-payload`, `x-user-t
    });
    ```
 
-6. Nếu đã có, trả `chatId` hiện tại. Nếu chưa có, tạo document `{ users: [userId, otherUserId] }` trong collection `chats`. Schema tự thêm `createdAt` và `updatedAt`.
-7. Controller trả HTTP 200 hoặc 201; Gateway chuyển kết quả thành công về FE.
+5. Nếu đã có, trả `chatId` hiện tại. Nếu chưa có, tạo document `{ users: [userId, otherUserId] }` trong collection `chats`. Schema tự thêm `createdAt` và `updatedAt`.
+6. Controller trả HTTP 200 hoặc 201; Gateway chuyển kết quả thành công về FE.
 
 ## 4. Sau khi mở cuộc trò chuyện
 
 | Hành động của FE | API | Hành vi chính của backend |
 | --- | --- | --- |
-| Xem danh sách chat của A | `GET /api/chat/chat/all` | Trả `{ chats }`, gồm thông tin người còn lại, tin mới nhất và số tin chưa đọc; sắp xếp theo `updatedAt` giảm dần |
-| Xem lịch sử chat | `GET /api/chat/message/:chatId` | Kiểm tra A thuộc chat, đánh dấu tin của người kia là đã xem, trả `{ messages, user }` theo thứ tự thời gian tăng dần |
+| Xem danh sách chat của A | `GET /api/chat/chat/all` | Chat trả `{ chats }` gồm tin mới nhất và số tin chưa đọc, sắp xếp theo `updatedAt` giảm dần; Gateway đọc danh bạ song song và gắn `user` (người còn lại) vào từng mục |
+| Xem lịch sử chat | `GET /api/chat/message/:chatId` | Kiểm tra A thuộc chat, đánh dấu tin của người kia là đã xem, trả tin theo thứ tự thời gian tăng dần kèm `partnerId`; Gateway thay `partnerId` bằng `user` (hồ sơ người còn lại) |
 | Gửi tin nhắn | `POST /api/chat/message` | Kiểm tra người gửi thuộc chat, lưu tin nhắn, cập nhật tin mới nhất và phát `newMessage` cho người nhận đang kết nối |
 
 Nếu A chọn một cuộc trò chuyện từ danh sách chat đã có, FE dùng `chat._id` của mục đó để lấy lịch sử, không cần gọi `chat/new` lại.
@@ -205,10 +205,9 @@ Khi A gửi tin qua HTTP, backend lưu tin vào MongoDB rồi gọi `chatGateway
 - [UserService](../../user/src/modules/user/user.service.ts): truy vấn danh sách và thông tin người dùng.
 - [Gateway JWT strategy](../../gateway/src/common/security/jwt.strategy.ts): xác thực qua Auth Service.
 - [Gateway ChatController](../../gateway/src/modules/chat/chat.controller.ts): nhận các API chat từ FE.
-- [Gateway ChatService](../../gateway/src/modules/chat/chat.service.ts): chuyển request sang Chat Service.
+- [Gateway ChatService](../../gateway/src/modules/chat/chat.service.ts): kiểm tra người nhận, chuyển request sang Chat Service và gắn hồ sơ người còn lại.
 - [ChatAuthGuard](../src/common/guards/chat-auth.guard.ts): xác thực request tại Chat Service.
 - [ChatController](../src/modules/chat/chat.controller.ts): gọi các hàm nghiệp vụ chat.
 - [ChatService](../src/modules/chat/chat.service.ts): tạo chat, lấy lịch sử và gửi tin nhắn.
-- [UserClientService](../src/modules/user-client/user-client.service.ts): Chat gọi User Service.
 - [ChatGateway](../src/modules/chat/chat.gateway.ts): xử lý Socket.IO.
 - [Chat schema](../src/schemas/chat.schema.ts): cấu trúc document trong collection `chats`.

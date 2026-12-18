@@ -10,8 +10,6 @@ import { Types } from 'mongoose';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
 import type { MessageDocument } from '../../schemas/message.schema';
-import { UserClientService } from '../user-client/user-client.service';
-import { logUserLookupFailure } from '../user-client/user-lookup-log';
 import { ChatImageService, type UploadedImage } from './chat-image.service';
 import { ChatListService } from './chat-list.service';
 import { ChatGateway } from './chat.gateway';
@@ -33,17 +31,16 @@ export class ChatService {
   constructor(
     private readonly chats: ChatRepository,
     private readonly messages: MessageRepository,
-    private readonly userClient: UserClientService,
     private readonly chatImageService: ChatImageService,
     private readonly chatGateway: ChatGateway,
     private readonly logger: StructuredLoggerService,
     private readonly chatListService: ChatListService,
   ) {}
 
+  /** Người còn lại đã được Gateway kiểm tra tồn tại bên User trước khi gọi tới đây. */
   async createChat(
     dto: CreateChatDto,
     user: AuthenticatedUser,
-    requestId?: string,
   ): Promise<CreateChatResult> {
     const userId = user?._id;
     const otherUserId = dto.otherUserId;
@@ -65,17 +62,6 @@ export class ChatService {
       throw new BadRequestException({
         message: 'ID người dùng không hợp lệ',
       });
-    }
-
-    try {
-      await this.userClient.getUser(otherUserId, requestId);
-    } catch (error: unknown) {
-      if (error instanceof NotFoundException) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy người dùng để tạo cuộc trò chuyện',
-        });
-      }
-      throw error;
     }
 
     const existingChatId = await this.chats.findIdBetween(userId, otherUserId);
@@ -188,11 +174,11 @@ export class ChatService {
     return { message: savedMessage, sender: senderId };
   }
 
+  /** Trả id người còn lại; Gateway thay bằng hồ sơ của họ. */
   async getMessages(
     chatId: string,
     user: AuthenticatedUser,
-    requestId?: string,
-  ): Promise<{ messages: unknown[]; user: unknown }> {
+  ): Promise<{ messages: unknown[]; partnerId: string | undefined }> {
     const userId = user?._id;
     if (!userId) {
       throw new UnauthorizedException({ message: 'Không có quyền truy cập' });
@@ -224,9 +210,6 @@ export class ChatService {
     const otherUserId = members.find(
       (id) => id.toString() !== userId.toString(),
     );
-    // Hỏi User Service song song với việc đọc tin; hàm này không bao giờ reject.
-    const otherUser = this.loadPartner(otherUserId, chatId, requestId);
-
     const seenSenders = await this.messages.markSeen(chatId, userId);
     this.chatListService.invalidate();
     const messages = await this.messages.listByChat(chatId);
@@ -234,28 +217,7 @@ export class ChatService {
       this.chatGateway.emitMessagesSeen(senderId, chatId, userId);
     }
 
-    return { messages, user: await otherUser };
-  }
-
-  /** Hồ sơ người còn lại; lỗi tra cứu chỉ ghi log và trả hồ sơ tạm, không làm hỏng việc mở chat. */
-  private async loadPartner(
-    otherUserId: string | undefined,
-    chatId: string,
-    requestId?: string,
-  ): Promise<unknown> {
-    try {
-      return await this.userClient.getUser(String(otherUserId), requestId);
-    } catch (error: unknown) {
-      logUserLookupFailure(
-        this.logger,
-        'conversation_user_lookup_failed',
-        String(otherUserId),
-        error,
-        requestId,
-        chatId,
-      );
-      return { _id: otherUserId, name: 'unknown User' };
-    }
+    return { messages, partnerId: otherUserId?.toString() };
   }
 
   private async rollbackFailedMessage(

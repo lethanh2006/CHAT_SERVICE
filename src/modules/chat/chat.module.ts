@@ -5,7 +5,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ChatAuthGuard } from '../../common/guards/chat-auth.guard';
 import { Chat, ChatSchema } from '../../schemas/chat.schema';
 import { Message, MessageSchema } from '../../schemas/message.schema';
-import { UserClientModule } from '../user-client/user-client.module';
 import { ChatImageService } from './chat-image.service';
 import { ChatListService } from './chat-list.service';
 import { ChatController } from './chat.controller';
@@ -21,7 +20,6 @@ import { MessageRepository } from './message.repository';
       { name: Chat.name, schema: ChatSchema },
       { name: Message.name, schema: MessageSchema },
     ]),
-    UserClientModule,
   ],
   controllers: [ChatController],
   providers: [
